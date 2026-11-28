@@ -69,6 +69,12 @@ class InputMethodsService extends pb.InputMethodsServiceBase {
   }
 
   @override
+  Future<pb.Response> scrollMouse(ServiceCall call, pb.MouseScroll request) async {
+    final result = await keyboardInputService.scrollMouse(request.x, request.y);
+    return pb.Response()..message = result.toString();
+  }
+
+  @override
   Future<pb.Response> pressMouseKey(ServiceCall call, pb.MouseKey request) async {
     final buttonType = Button.values[request.id];
     final button = ButtonFlags.fromMouseButton(buttonType);
@@ -86,44 +92,53 @@ class InputMethodsService extends pb.InputMethodsServiceBase {
     return Future.value(
       pb.Config()
         ..cursorAcceleration = config.cursorAcceleration
-        ..cursorSpeed = config.cursorSpeed,
+        ..cursorSpeed = config.cursorSpeed
+        ..scrollSpeed = config.scrollSpeed,
     );
   }
 
+  /// Applies each field present in [request]. The response holds the resulting
+  /// value of each requested field, which is the old value when a set failed.
   @override
   Future<pb.Config> setConfig(ServiceCall call, pb.Config request) async {
+    final response = pb.Config();
+
     if (request.hasCursorAcceleration()) {
-      if (config.cursorAcceleration == request.cursorAcceleration) {
-        _logger.trace('Cursor acceleration already set to ${request.cursorAcceleration}');
-        return request;
-      }
-      if (await config.setCursorAcceleration(request.cursorAcceleration)) {
-        _logger.trace('Mouse acceleration set to ${request.cursorAcceleration}');
-        return request;
-      } else {
-        _logger
-            .error('Failed to set mouse acceleration to ${request.cursorAcceleration}');
-        return pb.Config()..cursorAcceleration = config.cursorAcceleration;
-      }
+      await _applyConfigValue('Mouse acceleration', config.cursorAcceleration,
+          request.cursorAcceleration, config.setCursorAcceleration);
+      response.cursorAcceleration = config.cursorAcceleration;
     }
 
     if (request.hasCursorSpeed()) {
-      if (config.cursorSpeed == request.cursorSpeed) {
-        _logger.trace('Cursor speed already set to ${request.cursorSpeed}');
-        return request;
-      }
-      if (await config.setCursorSpeed(request.cursorSpeed)) {
-        _logger.trace('Mouse speed set to ${request.cursorSpeed}');
-        return request;
-      } else {
-        _logger.error('Failed to set mouse speed to ${request.cursorSpeed}');
-        return pb.Config()..cursorSpeed = config.cursorSpeed;
-      }
+      await _applyConfigValue(
+          'Mouse speed', config.cursorSpeed, request.cursorSpeed, config.setCursorSpeed);
+      response.cursorSpeed = config.cursorSpeed;
     }
 
-    _logger.error('setConfig: Unhandled config request: $request');
+    if (request.hasScrollSpeed()) {
+      await _applyConfigValue(
+          'Scroll speed', config.scrollSpeed, request.scrollSpeed, config.setScrollSpeed);
+      response.scrollSpeed = config.scrollSpeed;
+    }
 
-    return request;
+    if (!request.hasCursorAcceleration() &&
+        !request.hasCursorSpeed() &&
+        !request.hasScrollSpeed()) {
+      _logger.error('setConfig: Unhandled config request: $request');
+    }
+
+    return response;
+  }
+
+  Future<void> _applyConfigValue(String name, double current, double requested,
+      Future<bool> Function(double) setValue) async {
+    if (current == requested) {
+      _logger.trace('$name already set to $requested');
+    } else if (await setValue(requested)) {
+      _logger.trace('$name set to $requested');
+    } else {
+      _logger.error('Failed to set $name to $requested');
+    }
   }
   /* endregion Configuration */
 

@@ -163,6 +163,17 @@ class Win32InputService with Subscribable<InputReceivedEvent, InputReceivedData>
     return TRUE;
   }
 
+  Future<int> scrollMouseWheel(int horizontalUnits, int verticalUnits) async {
+    if (isDebug) return TRUE;
+
+    await _sendKeyWorkerIsolate.doTask(ScrollMouseWheelParams(
+      horizontalUnits: horizontalUnits,
+      verticalUnits: verticalUnits,
+    ));
+
+    return TRUE;
+  }
+
   Map<int, int> getModifierStates() {
     final modifiers = getVkModifiers();
     final modifierStates = <int, int>{};
@@ -234,6 +245,28 @@ class Win32InputService with Subscribable<InputReceivedEvent, InputReceivedData>
   }
 }
 
+/// Converts finger drag pixels into Windows wheel units (120 per notch).
+/// Keeps the fractional part per axis between calls so slow drags still scroll.
+class ScrollWheelAccumulator {
+  static const pixelsPerNotch = 40.0;
+  static const wheelDelta = 120;
+
+  double _remainderX = 0;
+  double _remainderY = 0;
+
+  ({int horizontal, int vertical}) add(
+      double pixelsX, double pixelsY, double scrollSpeed) {
+    const unitsPerPixel = wheelDelta / pixelsPerNotch;
+    final x = _remainderX + pixelsX * scrollSpeed * unitsPerPixel;
+    final y = _remainderY + pixelsY * scrollSpeed * unitsPerPixel;
+    final horizontal = x.truncate();
+    final vertical = y.truncate();
+    _remainderX = x - horizontal;
+    _remainderY = y - vertical;
+    return (horizontal: horizontal, vertical: vertical);
+  }
+}
+
 class _KeyTracker {
   final int vk;
 
@@ -273,6 +306,7 @@ class KeyboardInputService extends GetxService {
   Map<int, _KeyTracker> keyStates = {};
   Map<int, _KeyTracker> modifierStates = {};
   Map<String, _HotkeyTracker> hotkeyStates = {};
+  final _scrollAccumulator = ScrollWheelAccumulator();
 
   // Lock synchronizing key presses
   final _keyLock = Lock();
@@ -531,6 +565,12 @@ class KeyboardInputService extends GetxService {
       speed: _config.cursorSpeed,
       acceleration: _config.cursorAcceleration,
     );
+  }
+
+  Future<int> scrollMouse(double pixelsX, double pixelsY) async {
+    final units = _scrollAccumulator.add(pixelsX, pixelsY, _config.scrollSpeed);
+    if (units.horizontal == 0 && units.vertical == 0) return TRUE;
+    return _inputService.scrollMouseWheel(units.horizontal, units.vertical);
   }
 
   // For reference:

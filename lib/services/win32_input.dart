@@ -120,6 +120,36 @@ Future<int> moveMouseRelative(double deltaX, double deltaY,
   return result;
 }
 
+/// Sends wheel input in raw wheel units (120 = one notch).
+/// [verticalUnits] > 0 scrolls down, [horizontalUnits] > 0 scrolls right.
+Future<int> scrollMouseWheel(int horizontalUnits, int verticalUnits) async {
+  if (kDebugMode) return TRUE;
+
+  final wheelEvents = [
+    if (verticalUnits != 0) (MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, -verticalUnits),
+    if (horizontalUnits != 0) (MOUSE_EVENT_FLAGS.MOUSEEVENTF_HWHEEL, horizontalUnits),
+  ];
+  if (wheelEvents.isEmpty) return TRUE;
+
+  final inputs = calloc<INPUT>(wheelEvents.length);
+  try {
+    for (var i = 0; i < wheelEvents.length; i++) {
+      final (flag, mouseData) = wheelEvents[i];
+      inputs[i].type = INPUT_TYPE.INPUT_MOUSE;
+      inputs[i].mi.dwFlags = flag;
+      inputs[i].mi.mouseData = mouseData;
+    }
+
+    final result = SendInput(wheelEvents.length, inputs, sizeOf<INPUT>());
+    if (result != wheelEvents.length) {
+      logger.error('[scrollMouseWheel] Error: ${GetLastError()}');
+    }
+    return result;
+  } finally {
+    free(inputs);
+  }
+}
+
 base class SendInputParameters {}
 
 final class SendVirtualKeyParams extends SendInputParameters {
@@ -161,6 +191,13 @@ final class MoveMouseRelativeParams extends SendInputParameters {
       required this.deltaY,
       this.speed = 1.0,
       this.acceleration = 1.0});
+}
+
+final class ScrollMouseWheelParams extends SendInputParameters {
+  final int horizontalUnits;
+  final int verticalUnits;
+
+  ScrollMouseWheelParams({required this.horizontalUnits, required this.verticalUnits});
 }
 
 class IsolateParams {
@@ -224,6 +261,9 @@ class SendKeyWorkerIsolate {
         result = await moveMouseRelative(message.deltaX, message.deltaY,
             speed: message.speed, acceleration: message.acceleration);
         logger.trace('[SendKeyWorkerIsolate] moveMouseRelative result: $result');
+      } else if (message is ScrollMouseWheelParams) {
+        result = await scrollMouseWheel(message.horizontalUnits, message.verticalUnits);
+        logger.trace('[SendKeyWorkerIsolate] scrollMouseWheel result: $result');
       } else {
         logger.error('[SendKeyWorkerIsolate] Unknown message: $message');
       }

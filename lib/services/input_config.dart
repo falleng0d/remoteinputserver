@@ -10,6 +10,7 @@ class KeyboardInputConfig extends GetxService {
 
   final _cursorSpeed = 1.0.obs;
   final _cursorAcceleration = 1.0.obs;
+  final _scrollSpeed = 1.0.obs;
   int _keyPressInterval = 33;
 
   // 1s
@@ -19,6 +20,7 @@ class KeyboardInputConfig extends GetxService {
 
   get cursorSpeed => _cursorSpeed.value;
   get cursorAcceleration => _cursorAcceleration.value;
+  double get scrollSpeed => _scrollSpeed.value;
   int get keyPressInterval => _keyPressInterval;
 
   RxInt updateNotifier = RxInt(0);
@@ -35,6 +37,7 @@ class KeyboardInputConfig extends GetxService {
     _initialized = true;
     setCursorSpeed(_prefs.getDouble('cursorSpeed') ?? cursorSpeed);
     setCursorAcceleration(_prefs.getDouble('cursorAcceleration') ?? cursorAcceleration);
+    setScrollSpeed(_prefs.getDouble('scrollSpeed') ?? scrollSpeed);
     setDebug(_prefs.getBool('debug') ?? isDebug);
     _keyPressInterval = _prefs.getInt('keyPressInterval') ?? keyPressInterval;
     return this;
@@ -76,6 +79,22 @@ class KeyboardInputConfig extends GetxService {
     }
     if (await _prefs.setDouble('cursorAcceleration', acceleration)) {
       _cursorAcceleration.value = acceleration;
+      notify();
+
+      return true;
+    }
+
+    return false;
+  }
+
+  Future<bool> setScrollSpeed(double speed) async {
+    if (!(_initialized)) throw Exception('_prefs not initialized!');
+    if (speed < 0.1 || speed > 10) {
+      logger.error("Scroll speed must be between 0.1 and 10");
+      return false;
+    }
+    if (await _prefs.setDouble('scrollSpeed', speed)) {
+      _scrollSpeed.value = speed;
       notify();
 
       return true;

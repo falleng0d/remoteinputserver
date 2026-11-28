@@ -134,7 +134,8 @@ class _ServerPageState extends State<ServerPage> {
               title: const Text('Config:'),
               content: Obx(() => Text(
                     'Speed: ${config.cursorSpeed.toStringAsFixed(2)} '
-                    'Acceleration: ${config.cursorAcceleration.toStringAsFixed(2)}',
+                    'Acceleration: ${config.cursorAcceleration.toStringAsFixed(2)} '
+                    'Scroll: ${config.scrollSpeed.toStringAsFixed(2)}',
                   )),
               style: InfoBarThemeData(
                 padding: EdgeInsets.fromLTRB(padding, 0, 0, 0),
