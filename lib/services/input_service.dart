@@ -93,7 +93,8 @@ class InputMethodsService extends pb.InputMethodsServiceBase {
       pb.Config()
         ..cursorAcceleration = config.cursorAcceleration
         ..cursorSpeed = config.cursorSpeed
-        ..scrollSpeed = config.scrollSpeed,
+        ..scrollSpeed = config.scrollSpeed
+        ..scrollAcceleration = config.scrollAcceleration,
     );
   }
 
@@ -121,9 +122,16 @@ class InputMethodsService extends pb.InputMethodsServiceBase {
       response.scrollSpeed = config.scrollSpeed;
     }
 
+    if (request.hasScrollAcceleration()) {
+      await _applyConfigValue('Scroll acceleration', config.scrollAcceleration,
+          request.scrollAcceleration, config.setScrollAcceleration);
+      response.scrollAcceleration = config.scrollAcceleration;
+    }
+
     if (!request.hasCursorAcceleration() &&
         !request.hasCursorSpeed() &&
-        !request.hasScrollSpeed()) {
+        !request.hasScrollSpeed() &&
+        !request.hasScrollAcceleration()) {
       _logger.error('setConfig: Unhandled config request: $request');
     }
 

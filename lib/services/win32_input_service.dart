@@ -250,15 +250,20 @@ class Win32InputService with Subscribable<InputReceivedEvent, InputReceivedData>
 class ScrollWheelAccumulator {
   static const pixelsPerNotch = 40.0;
   static const wheelDelta = 120;
+  static const accelerationReferencePx = 10.0;
 
   double _remainderX = 0;
   double _remainderY = 0;
 
-  ({int horizontal, int vertical}) add(
-      double pixelsX, double pixelsY, double scrollSpeed) {
+  /// Faster drags get more units per pixel: the gain grows with the length of
+  /// this drag update and [scrollAcceleration], and is 1 when acceleration is 0.
+  ({int horizontal, int vertical}) add(double pixelsX, double pixelsY,
+      double scrollSpeed, double scrollAcceleration) {
     const unitsPerPixel = wheelDelta / pixelsPerNotch;
-    final x = _remainderX + pixelsX * scrollSpeed * unitsPerPixel;
-    final y = _remainderY + pixelsY * scrollSpeed * unitsPerPixel;
+    final magnitude = sqrt(pixelsX * pixelsX + pixelsY * pixelsY);
+    final gain = 1 + scrollAcceleration * magnitude / accelerationReferencePx;
+    final x = _remainderX + pixelsX * scrollSpeed * gain * unitsPerPixel;
+    final y = _remainderY + pixelsY * scrollSpeed * gain * unitsPerPixel;
     final horizontal = x.truncate();
     final vertical = y.truncate();
     _remainderX = x - horizontal;
@@ -568,7 +573,8 @@ class KeyboardInputService extends GetxService {
   }
 
   Future<int> scrollMouse(double pixelsX, double pixelsY) async {
-    final units = _scrollAccumulator.add(pixelsX, pixelsY, _config.scrollSpeed);
+    final units = _scrollAccumulator.add(
+        pixelsX, pixelsY, _config.scrollSpeed, _config.scrollAcceleration);
     if (units.horizontal == 0 && units.vertical == 0) return TRUE;
     return _inputService.scrollMouseWheel(units.horizontal, units.vertical);
   }

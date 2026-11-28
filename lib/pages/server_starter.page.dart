@@ -135,7 +135,8 @@ class _ServerPageState extends State<ServerPage> {
               content: Obx(() => Text(
                     'Speed: ${config.cursorSpeed.toStringAsFixed(2)} '
                     'Acceleration: ${config.cursorAcceleration.toStringAsFixed(2)} '
-                    'Scroll: ${config.scrollSpeed.toStringAsFixed(2)}',
+                    'Scroll: ${config.scrollSpeed.toStringAsFixed(2)} '
+                    'Scroll acceleration: ${config.scrollAcceleration.toStringAsFixed(2)}',
                   )),
               style: InfoBarThemeData(
                 padding: EdgeInsets.fromLTRB(padding, 0, 0, 0),
